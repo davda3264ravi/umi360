@@ -1,0 +1,155 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UMI 360</title>
+<style>body{margin:0}[hidden]{display:none!important}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;background:var(--card);border:2px solid var(--bad);color:var(--bad);border-radius:10px;padding:12px;z-index:9}
+#login{max-width:420px;margin:auto}</style>
+<style>
+/* layout: phone-first single column, navy header, station cards, three tabs */
+:root{--bg:#f2f4f3;--card:#fff;--fg:#10232b;--mut:#566a72;--line:#d6dee0;--head:#0d2b36;--acc:#0b7a75;--on:#fff;--amber:#9a5b00;--bad:#b3261e;--good:#1d7a3e;--f:'Inter',system-ui,sans-serif;--h:'Space Grotesk',var(--f)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b161a;--card:#132329;--fg:#e6eff0;--mut:#9bb0b6;--line:#27393f;--head:#071f28;--acc:#3fc1b8;--on:#062220;--amber:#f0b354;--bad:#ff8a80;--good:#6fd693;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b161a;--card:#132329;--fg:#e6eff0;--mut:#9bb0b6;--line:#27393f;--head:#071f28;--acc:#3fc1b8;--on:#062220;--amber:#f0b354;--bad:#ff8a80;--good:#6fd693;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--f)}
+.wrap{max-width:640px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px;display:flex;flex-direction:column;gap:12px}
+header{background:var(--head);color:#fff}
+h1,h2,h3{font-family:var(--h);margin:0}h1{font-size:24px}h2{font-size:18px}h3{font-size:15px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+select,input,button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:9px 10px;min-width:0;width:100%}
+button{cursor:pointer;width:auto}button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+nav button[aria-current="true"]{background:var(--acc);color:var(--on);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut);min-width:0}
+.big{font:700 26px var(--h);font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.mut{color:var(--mut);font-size:13px}.bad{color:var(--bad)}.good{color:var(--good)}.warn{color:var(--amber)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}.bar i.low{background:var(--bad)}
+.note{font-size:13px;color:var(--amber)}
+.noz{display:grid;grid-template-columns:18px 1fr 1fr 52px;gap:6px;align-items:center}.noz input{width:100%;padding:8px 6px}
+.item{display:flex;flex-direction:column;gap:4px;border-bottom:1px solid var(--line);padding-bottom:8px}.item:last-child{border:0;padding:0}nav button{font-size:13px;padding:9px 4px}
+</style></head><body>
+<header><div class="wrap">
+<div class="row"><div><h1>UMI 360</h1><div style="font-size:13px;opacity:.8" id="sub"></div></div><button id="lang" style="background:transparent;color:#fff;border-color:#5b7a84"></button></div>
+<div class="row"><span id="who"></span><button id="logout" style="background:transparent;color:#fff;border-color:#5b7a84" hidden></button></div>
+</div></header>
+<main class="wrap">
+<div class="card" id="login" hidden><h2 id="lt"></h2><label><span id="le"></span><input id="email" type="email" autocomplete="username"></label><label><span id="lp"></span><input id="pass" type="password" autocomplete="current-password"></label><button class="pri" id="enter"></button></div>
+<nav id="nav"></nav>
+<div id="view" style="display:flex;flex-direction:column;gap:12px"></div>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script>
+const ST=["UMI Comercial – Macia","New Pump – Macia","Petro Adam's – Xai-Xai","Petro Adam's – Limpopo"];
+const F=[["g","Gasolina"],["d","Gasóleo"]],CAP=23000,TANKS=[{g:2,d:3},{g:1,d:2},{g:2,d:3},{g:2,d:2}],PRICE={g:93.85,d:116.40},PAY=["cash","mpesa","pos","credit"];
+const T={
+pt:{signin:"Entrar",logout:"Sair",boss:"Dono",badlogin:"Email ou password errados, ou a sessão terminou.",noprof:"Esta conta ainda não tem perfil. Fale com o dono.",dup:"Já existe um registo. Peça ao dono para corrigir.",err:"Não foi guardado:",offline:"Sem ligação à internet. Tente outra vez.",locked:"Vendas desta data já guardadas. Só o dono pode corrigir.",recent:"Registos recentes",del:"Apagar",again:"Toque outra vez em Apagar para confirmar.",okd:"Aprovada",acct:"Caixa",exp:"Despesas",staff:"Pessoal",tasks:"Tarefas",appr:"Aprovações",rep:"Relatórios",csales:"Dinheiro das vendas",dep:"Depósitos",hand:"Dinheiro em caixa",newdep:"Registar depósito no banco",cashn:"Saldo desde o primeiro registo, a começar em zero. As despesas contam como pagas em dinheiro.",amount:"Valor (MT)",desc:"Descrição",newexp:"Nova despesa",wait:"Pendente",ok:"Certo",no:"Rejeitado",approve:"Aprovar",reject:"Rejeitar",done:"Decididas",empty:"Ainda sem registos",present:"Presente",absent:"Falta",newstaff:"Novo funcionário",name:"Nome",job:"Função",newtask:"Nova tarefa",mark:"Concluir",reopen:"Reabrir",from:"De",to:"Até",all:"Todos os postos",net:"Vendas menos despesas",netn:"Não é lucro: não inclui o custo do combustível.",fill:"Preencha a descrição e um valor acima de zero.",noz:"bicos",tanks:"tanques",sub:"Gestão central – Xai-Xai",lang:"English",owner:"Dono (todas as bombas)",mgr:"Gerente: ",demo:"Versão de demonstração. Os números são exemplos. O que registar fica guardado só neste telefone.",dash:"Painel",sales:"Vendas",stock:"Stock",date:"Data",station:"Posto",total:"Total das vendas",litres:"Litros",cash:"Dinheiro",mpesa:"M-Pesa",pos:"POS / cartão",credit:"Crédito",diff:"Diferença",none:"Sem registo nesta data",open:"Contador inicial",close:"Contador final",price:"Preço MT/litro",expected:"Valor esperado",save:"Guardar vendas",saved:"Guardado",upd:"Já existe um registo nesta data. Guardar vai substituí-lo.",errM:"Preencha os contadores e preços. O contador final não pode ser menor que o inicial.",errN:"Os valores não podem ser negativos.",low:"Stock baixo",unknown:"Faça uma contagem do tanque",cap:"de",move:"Entrada de combustível ou contagem",type:"Tipo",in:"Entrega recebida",count:"Contagem do tanque (fim do dia)",fuel:"Combustível",add:"Registar",qty:"Quantidade (litros)",errQ:"Indique uma quantidade válida (a contagem não pode passar a capacidade).",reset:"Apagar os exemplos e começar vazio",reset2:"Toque outra vez para apagar TUDO",stockn:"Cada tanque: 23 000 L.",short:"Falta",over:"Sobra",ok:"Certo"},
+en:{signin:"Sign in",logout:"Sign out",boss:"Owner",badlogin:"Wrong email or password, or the session ended.",noprof:"This account has no profile yet. Ask the owner.",dup:"An entry already exists. Ask the owner to correct it.",err:"Not saved:",offline:"No internet connection. Try again.",locked:"Sales for this date are already saved. Only the owner can correct them.",recent:"Recent records",del:"Delete",again:"Tap Delete again to confirm.",okd:"Approved",acct:"Cash & Accounts",exp:"Expenses",staff:"Staff",tasks:"Tasks",appr:"Approvals",rep:"Reports",csales:"Cash from sales",dep:"Deposits",hand:"Cash in hand",newdep:"Record bank deposit",cashn:"Balance since the first entry, starting at zero. Expenses count as paid in cash.",amount:"Amount (MT)",desc:"Description",newexp:"New expense",wait:"Pending",no:"Rejected",approve:"Approve",reject:"Reject",done:"Decided",empty:"Nothing recorded yet",present:"Present",absent:"Absent",newstaff:"New employee",name:"Name",job:"Job",newtask:"New task",mark:"Mark done",reopen:"Reopen",from:"From",to:"To",all:"All stations",net:"Sales minus expenses",netn:"This is not profit: fuel cost is not included.",fill:"Enter a description and an amount above zero.",noz:"nozzles",tanks:"tanks",sub:"Central management – Xai-Xai",lang:"Português",owner:"Owner (all pumps)",mgr:"Manager: ",demo:"Demo version. The numbers are examples. What you enter is saved on this phone only.",dash:"Dashboard",sales:"Sales",stock:"Stock",date:"Date",station:"Station",total:"Total sales",litres:"Litres",cash:"Cash",mpesa:"M-Pesa",pos:"POS / card",credit:"Credit",diff:"Difference",none:"No entry for this date",open:"Opening meter",close:"Closing meter",price:"Price MT/litre",expected:"Expected amount",save:"Save sales",saved:"Saved",upd:"An entry already exists for this date. Saving will replace it.",errM:"Fill in meters and prices. Closing meter cannot be lower than opening.",errN:"Amounts cannot be negative.",low:"Low stock",unknown:"Enter a tank count",cap:"of",move:"Fuel delivery or tank count",type:"Type",in:"Delivery received",count:"Tank count (end of day)",fuel:"Fuel",add:"Record",qty:"Quantity (litres)",errQ:"Enter a valid quantity (a count cannot exceed capacity).",reset:"Delete examples and start empty",reset2:"Tap again to delete EVERYTHING",stockn:"Each tank: 23,000 L.",short:"Short",over:"Over",ok:"Balanced"}};
+const $=id=>document.getElementById(id);
+const iso=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const NOZ={g:6,d:8};
+function value(x){return(x.gc-x.go)*x.gp+(x.dc-x.do)*x.dp}
+const URL_="https://wlvviqqwkvygjhtaaiao.supabase.co",KEY="sb_publishable_EIgnCr2zAlopBHf2dKGLVQ_POuQaFrd";
+const empty=()=>({e:[],m:[],x:[],dep:[],st:[],tk:[],at:{}});
+let db=empty(),lang="pt",role=-1,tab="dash",date=iso(0),sel=0,msg="",me=null,ses=null,busy=false;
+try{lang=localStorage.getItem("umi360l")||"pt";ses=JSON.parse(localStorage.getItem("umi360ses"))}catch(_){}
+const setSes=v=>{ses=v;try{v?localStorage.setItem("umi360ses",JSON.stringify(v)):localStorage.removeItem("umi360ses")}catch(_){}};
+async function auth(type,body){const r=await fetch(URL_+"/auth/v1/token?grant_type="+type,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw{status:r.status,auth:true};setSes({a:j.access_token,r:j.refresh_token,id:j.user.id,exp:Date.now()+(j.expires_in-60)*1000})}
+async function api(path,method="GET",body,prefer){if(!ses)throw{auth:true,status:400};if(Date.now()>ses.exp)await auth("refresh_token",{refresh_token:ses.r});
+const h={apikey:KEY,Authorization:"Bearer "+ses.a,"Content-Type":"application/json"};if(prefer)h.Prefer=prefer;
+const r=await fetch(URL_+"/rest/v1/"+path,{method,headers:h,body:body&&JSON.stringify(body)});const text=await r.text();if(!r.ok){let j={};try{j=JSON.parse(text)}catch(_){}throw{status:r.status,code:j.code,message:j.message}}
+const j=text?JSON.parse(text):[];if((method=="PATCH"||method=="DELETE")&&!j.length)throw{message:"not allowed"};return j}
+async function all(table,order="id"){let out=[];for(;;){const p=await api(`${table}?select=*&order=${order}&limit=1000&offset=${out.length}`);out=out.concat(p);if(p.length<1000)return out}}
+const FU={gasolina:"g",diesel:"d"},ST_={pending:"wait",approved:"ok",rejected:"no"};
+async function load(){const[S,M,X,D,P,A,K]=await Promise.all([all("sales"),all("stock_moves"),all("expenses"),all("deposits"),all("staff"),all("attendance","staff_id,day"),all("tasks")]);
+const d=empty();
+d.e=S.map(y=>({s:y.station_id-1,date:y.day,n:y.nozzles,gp:+y.price_gasolina,dp:+y.price_diesel,go:0,gc:+y.litres_gasolina,do:0,dc:+y.litres_diesel,cash:+y.cash,mpesa:+y.mpesa,pos:+y.pos,credit:+y.credit}));
+d.m=M.map(y=>({id:y.id,s:y.station_id-1,date:y.day,f:FU[y.fuel],type:y.kind=="count"?"count":"in",q:+y.litres}));
+d.x=X.map(y=>({id:y.id,s:y.station_id-1,date:y.day,d:y.description,q:+y.amount,status:ST_[y.status]}));
+d.dep=D.map(y=>({id:y.id,s:y.station_id-1,date:y.day,q:+y.amount}));
+d.st=P.map(y=>({id:y.id,s:y.station_id-1,name:y.name,job:y.job||""}));
+A.forEach(y=>{(d.at[y.day]=d.at[y.day]||{})[y.staff_id]=y.present?"p":"a"});
+d.tk=K.map(y=>({id:y.id,s:y.station_id-1,date:y.day,d:y.description,done:y.done}));
+db=d}
+function toast(m){$("toast").textContent=m;$("toast").hidden=!m;clearTimeout(toast.h);if(m)toast.h=setTimeout(()=>$("toast").hidden=true,6000)}
+function oops(e){const t=T[lang];if(e.auth&&e.status<500){setSes(null);me=null;render();toast(t.badlogin)}else toast(e.message=="noprofile"?t.noprof:e.status==409?t.dup:e.status?t.err+" "+(e.message||e.status):t.offline)}
+async function start(){if(ses){try{const p=await api("profiles?select=*&user_id=eq."+ses.id);if(!p.length){setSes(null);throw{message:"noprofile",status:1}}me=p[0];role=me.role=="owner"?-1:me.station_id-1;await load()}catch(e){me=null;render();oops(e);return}}render()}
+async function login(){const email=$("email").value.trim(),password=$("pass").value;if(!email||!password)return;try{await auth("password",{email,password});$("pass").value="";toast("");await start()}catch(e){oops(e)}}
+const n=v=>Math.round(v).toLocaleString("pt-PT"),mt=v=>n(v)+" MT";
+const get=(s,d)=>db.e.find(x=>x.s==s&&x.date==d);
+const paid=x=>PAY.reduce((a,k)=>a+x[k],0);
+function stock(s,f){const c=db.m.filter(x=>x.s==s&&x.f==f&&x.type=="count").reduce((a,x)=>!a||x.date>=a.date?x:a,null);if(!c)return null;
+return c.q+db.m.filter(x=>x.s==s&&x.f==f&&x.type=="in"&&x.date>c.date).reduce((a,x)=>a+x.q,0)-db.e.filter(x=>x.s==s&&x.date>c.date).reduce((a,x)=>a+x[f+"c"]-x[f+"o"],0)}
+const size=s=>s==1?40000:CAP,cap=(s,f)=>TANKS[s][f]*size(s);
+const ids=()=>role<0?[0,1,2,3]:[role];
+const line=(a,b,c="")=>`<div class="row"><span>${a}</span><span class="num ${c}">${b}</span></div>`;
+function diffLine(t,v){return line(t.diff,v<-.5?t.short+" "+mt(-v):v>.5?t.over+" "+mt(v):t.ok,v<-.5?"bad":v>.5?"warn":"good")}
+const dateF=t=>`<label>${t.date}<input type="date" id="date" value="${date}" max="${iso(0)}"></label>`;
+function render(){const t=T[lang];document.documentElement.lang=lang;$("sub").textContent=t.sub;$("lang").textContent=t.lang;$("login").hidden=!!me;$("logout").hidden=!me;$("nav").hidden=!me;$("view").hidden=!me;$("logout").textContent=t.logout;$("lt").textContent=t.signin;$("le").textContent="Email";$("lp").textContent="Password";$("enter").textContent=t.signin;
+$("who").textContent=me?me.name+" · "+(role<0?t.boss:ST[role]):"";
+if(!me){$("view").innerHTML="";return}
+$("nav").innerHTML=["dash","sales","stock","cash","exp","staff","tasks","appr","rep"].map(k=>`<button data-tab="${k}" aria-current="${tab==k}">${t[k=="cash"?"acct":k]}</button>`).join("");
+if(role>=0)sel=role;let h="";
+if(tab=="dash"){const es=ids().map(s=>get(s,date)).filter(Boolean),sum=f=>es.reduce((a,x)=>a+f(x),0);
+h=dateF(t)+`<div class="card"><span class="mut">${t.total}</span><div class="big">${mt(sum(value))}</div>${F.map(([f,nm])=>line(nm,n(sum(x=>x[f+"c"]-x[f+"o"]))+" L")).join("")}${PAY.map(k=>line(t[k],mt(sum(x=>x[k])))).join("")}${es.length?diffLine(t,sum(x=>paid(x)-value(x))):""}</div>`+
+ids().map(s=>{const x=get(s,date),low=F.filter(([f])=>{const q=stock(s,f);return q!==null&&q<cap(s,f)*.2});return`<div class="card"><h3>${ST[s]}</h3>${x?line(t.total,mt(value(x)))+line(t.litres,n(x.gc-x.go+x.dc-x.do)+" L")+diffLine(t,paid(x)-value(x)):`<span class="mut">${t.none}</span>`}${low.map(([,nm])=>`<span class="bad">⚠ ${t.low}: ${nm}</span>`).join("")}</div>`}).join("")}
+const stSel=`<label>${t.station}<select id="station" ${role>=0?"disabled":""}>${ST.map((s,i)=>`<option value="${i}" ${i==sel?"selected":""}>${s}</option>`).join("")}</select></label>`;
+if(tab=="sales"){const x=get(sel,date),prev=db.e.filter(y=>y.s==sel&&y.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0],any=db.e.filter(y=>y.s==sel).sort((a,b)=>b.date.localeCompare(a.date))[0];
+const inp=(k,l,v)=>`<label>${l}<input id="${k}" type="number" inputmode="decimal" min="0" step="any" value="${v??""}"></label>`;
+h=stSel+dateF(t)+F.map(([f,nm])=>`<div class="card"><h3>${nm} · ${NOZ[f]} ${t.noz}</h3><div class="noz mut"><span>#</span><span>${t.open}</span><span>${t.close}</span><span>${t.litres}</span></div>${Array.from({length:NOZ[f]},(_,i)=>{const o=x?x.n?.[f][i][0]:prev?.n?.[f][i][1],c=x?.n?.[f][i][1],box=(k,v,l)=>`<input id="${f+k+i}" aria-label="${nm} ${i+1} ${l}" type="number" inputmode="decimal" min="0" step="any" value="${v??""}">`;return`<div class="noz"><b>${i+1}</b>${box("o",o,t.open)}${box("c",c,t.close)}<span class="num" id="${f}l${i}"></span></div>`}).join("")}${line(t.litres,`<span id="${f}sum"></span>`)}${inp(f+"p",t.price,x?x[f+"p"]:any?.[f+"p"]??PRICE[f])}</div>`).join("")+
+`<div class="card"><div class="grid">${PAY.map(k=>inp(k,t[k]+" (MT)",x?.[k])).join("")}</div><div id="calc"></div>${x&&role<0?`<span class="note">${t.upd}</span>`:""}${x&&role>=0?`<span class="bad">${t.locked}</span>`:`<button class="pri" id="save">${t.save}</button>`}<span id="msg" role="status">${msg}</span></div>`}
+if(tab=="stock"){h=ids().map(s=>`<div class="card"><h3>${ST[s]}</h3>${F.map(([f,nm])=>{const q=stock(s,f);if(q===null)return line(nm,t.unknown,"mut");const C=cap(s,f),low=q<C*.2;return line(nm+" ("+TANKS[s][f]+" × "+n(size(s))+" L)",n(q)+" L "+t.cap+" "+n(C),low?"bad":"")+`<div class="bar"><i class="${low?"low":""}" style="width:${Math.max(0,Math.min(100,q/C*100))}%"></i></div>`+(low?`<span class="bad">⚠ ${t.low}</span>`:"")}).join("")}</div>`).join("")+
+`<div class="card"><h3>${t.move}</h3>${stSel}${dateF(t)}<label>${t.type}<select id="mtype"><option value="in">${t.in}</option><option value="count">${t.count}</option></select></label><label>${t.fuel}<select id="mfuel">${F.map(([f,nm])=>`<option value="${f}">${nm}</option>`).join("")}</select></label><label>${t.qty}<input id="q" type="number" inputmode="decimal" min="0"></label><button class="pri" id="add">${t.add}</button><span role="status">${msg}</span></div>`}
+if(!["dash","sales","stock"].includes(tab))h=more(t,stSel);
+if(role<0){const L={stock:["stock_moves",db.m,y=>(y.type=="count"?t.count:t.in)+" · "+(y.f=="g"?"Gasolina":"Gasóleo")+" · "+n(y.q)+" L"],cash:["deposits",db.dep,y=>t.dep+" · "+mt(y.q)],exp:["expenses",db.x,y=>esc(y.d)+" · "+mt(y.q)]}[tab];if(L&&L[1].length)h+=card(t.recent,L[1].slice(-15).reverse().map(y=>`<div class="row"><span>${L[2](y)}<br><span class="mut">${ST[y.s]} · ${y.date}</span></span>${act("del",L[0]+":"+y.id,t.del)}</div>`).join(""))}
+$("view").innerHTML=h;if(tab=="sales")calc()}
+let from=iso(30),to=iso(0);
+const esc=v=>String(v).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const mine=a=>a.filter(y=>ids().includes(y.s));
+const total=(a,f)=>a.reduce((v,y)=>v+f(y),0);
+const txt=(id,l,type="text")=>`<label>${l}<input id="${id}" type="${type}" ${type=="number"?'inputmode="decimal" min="0" step="any"':'maxlength="80"'}></label>`;
+const act=(a,i,l,c="")=>`<button data-act="${a}" data-id="${i}" class="${c}">${l}</button>`;
+const card=(title,body)=>`<div class="card"><h3>${title}</h3>${body}</div>`;
+function cashOf(s){const E=db.e.filter(y=>y.s==s),ex=total(db.x.filter(y=>y.s==s&&y.status=="ok"),y=>y.q),dp=total(db.dep.filter(y=>y.s==s),y=>y.q),c=total(E,y=>y.cash);return{c,ex,dp,hand:c-ex-dp,mpesa:total(E,y=>y.mpesa),pos:total(E,y=>y.pos),credit:total(E,y=>y.credit)}}
+const xRow=(t,y,buttons)=>`<div class="item">${line(esc(y.d),mt(y.q))}<span class="mut">${ST[y.s]} · ${y.date} · <span class="${y.status=="ok"?"good":y.status=="no"?"bad":"warn"}">${y.status=="ok"?t.okd:t[y.status]}</span></span>${buttons&&y.status=="wait"?`<div class="row">${act("ok",y.id,t.approve,"pri")}${act("no",y.id,t.reject)}</div>`:""}</div>`;
+function more(t,stSel){const status=`<span role="status">${msg}</span>`,none=`<span class="mut">${t.empty}</span>`;
+if(tab=="cash")return ids().map(s=>{const c=cashOf(s);return card(ST[s],line(t.csales,mt(c.c))+line("− "+t.exp,mt(c.ex))+line("− "+t.dep,mt(c.dp))+line(t.hand,mt(c.hand),c.hand<0?"bad":"good")+line("M-Pesa",mt(c.mpesa))+line(t.pos,mt(c.pos))+line(t.credit,mt(c.credit),"warn"))}).join("")+card(t.newdep,stSel+dateF(t)+txt("amt",t.amount,"number")+act("dep","",t.add,"pri")+status)+`<span class="mut">${t.cashn}</span>`;
+if(tab=="exp")return card(t.newexp,stSel+dateF(t)+txt("desc",t.desc)+txt("amt",t.amount,"number")+act("exp","",t.add,"pri")+status)+card(t.exp,mine(db.x).slice().reverse().map(y=>xRow(t,y,false)).join("")||none);
+if(tab=="appr"){const a=mine(db.x).slice().reverse();return card(t.wait,a.filter(y=>y.status=="wait").map(y=>xRow(t,y,role<0)).join("")||none)+card(t.done,a.filter(y=>y.status!="wait").map(y=>xRow(t,y,false)).join("")||none)}
+if(tab=="staff"){const a=mine(db.st),d=db.at[date]||{};return dateF(t)+ids().map(s=>{const g=a.filter(y=>y.s==s);return card(ST[s],g.map(y=>`<div class="row"><span>${esc(y.name)} <span class="mut">${esc(y.job)}</span></span><span>${act("p",y.id,t.present,d[y.id]=="p"?"pri":"")} ${act("a",y.id,t.absent,d[y.id]=="a"?"pri":"")}</span></div>`).join("")||none)}).join("")+card(t.newstaff,stSel+txt("desc",t.name)+txt("job",t.job)+act("staff","",t.add,"pri")+status)}
+if(tab=="tasks"){const a=mine(db.tk).slice().sort((x,y)=>x.done-y.done||x.date.localeCompare(y.date));return card(t.newtask,stSel+dateF(t)+txt("desc",t.desc)+act("task","",t.add,"pri")+status)+card(t.tasks,a.map(y=>`<div class="item"><span class="${y.done?"mut":""}">${y.done?"✓ ":""}${esc(y.d)}</span><div class="row"><span class="mut ${!y.done&&y.date<iso(0)?"bad":""}">${ST[y.s]} · ${y.date}</span>${act("tk",y.id,y.done?t.reopen:t.mark)}</div></div>`).join("")||none)}
+const inR=y=>y.date>=from&&y.date<=to;
+return`<div class="grid"><label>${t.from}<input type="date" id="from" value="${from}"></label><label>${t.to}<input type="date" id="to" value="${to}"></label></div>`+(role<0?[-1,0,1,2,3]:[role]).map(s=>{const f=y=>(s<0||y.s==s)&&inR(y),E=db.e.filter(f),v=total(E,value),ex=total(db.x.filter(y=>f(y)&&y.status=="ok"),y=>y.q),df=total(E,y=>paid(y)-value(y));return card(s<0?t.all:ST[s],line(t.total,mt(v))+F.map(([k,nm])=>line(nm,n(total(E,y=>y[k+"c"]-y[k+"o"]))+" L")).join("")+line(t.exp,mt(ex))+line(t.net,mt(v-ex))+(E.length?diffLine(t,df):""))}).join("")+`<span class="mut">${t.netn}</span>`}
+async function write(fn){if(busy)return;busy=true;try{await fn();await load();msg=`<span class="good">✓ ${T[lang].saved}</span>`;toast("");render()}catch(e){oops(e)}finally{busy=false}}
+let arm="";
+function doAct(a,id){const t=T[lang],val=i=>($(i)?.value||"").trim(),st=sel+1;
+if(a=="dep"||a=="exp"){const q=+val("amt"),d=val("desc");if(!(q>0)||(a=="exp"&&!d))return toast(t.fill);
+return write(()=>a=="dep"?api("deposits","POST",{station_id:st,day:date,amount:q}):api("expenses","POST",{station_id:st,day:date,description:d,amount:q,status:role<0?"approved":"pending"}))}
+if(a=="staff"||a=="task"){const d=val("desc");if(!d)return toast(t.fill);return write(()=>a=="staff"?api("staff","POST",{station_id:st,name:d,job:val("job")}):api("tasks","POST",{station_id:st,day:date,description:d}))}
+if(a=="ok"||a=="no")return write(()=>api("expenses?id=eq."+Number(id),"PATCH",{status:a=="ok"?"approved":"rejected"},"return=representation"));
+if(a=="p"||a=="a"){const y=db.st.find(y=>y.id==id);return write(()=>api("attendance?on_conflict=staff_id,day","POST",{staff_id:y.id,station_id:y.s+1,day:date,present:a=="p"},"resolution=merge-duplicates"))}
+if(a=="tk"){const y=db.tk.find(y=>y.id==id);return write(()=>api("tasks?id=eq."+y.id,"PATCH",{done:!y.done},"return=representation"))}
+if(a=="del"){if(arm!=id){arm=id;return toast(t.again)}arm="";const[table,i]=id.split(":");return write(()=>api(table+"?id=eq."+Number(i),"DELETE",null,"return=representation"))}}
+function read(){const v=id=>$(id).value===""?NaN:+$(id).value,x={s:sel,date,n:{},gp:v("gp"),dp:v("dp")};F.forEach(([f])=>{x.n[f]=Array.from({length:NOZ[f]},(_,i)=>[v(f+"o"+i),v(f+"c"+i)]);x[f+"o"]=x.n[f].reduce((a,p)=>a+p[0],0);x[f+"c"]=x.n[f].reduce((a,p)=>a+p[1],0)});PAY.forEach(k=>x[k]=$(k).value===""?0:+$(k).value);return x}
+function bad(x){for(const[f,nm]of F){const i=x.n[f].findIndex(([o,c])=>!(o>=0&&c>=o));if(i>=0)return nm+" "+(i+1)}return""}
+function calc(){const t=T[lang],x=read(),v=value(x);F.forEach(([f])=>{x.n[f].forEach(([o,c],i)=>{const l=c-o,el=$(f+"l"+i);el.textContent=isNaN(l)?"–":n(l);el.className="num"+(l<0?" bad":"")});const sum=x[f+"c"]-x[f+"o"];$(f+"sum").textContent=isNaN(sum)?"–":n(sum)+" L"});$("calc").innerHTML=isNaN(v)?"":line(t.expected,mt(v))+diffLine(t,paid(x)-v)}
+document.addEventListener("input",e=>{if(tab=="sales"&&e.target.type=="number"){$("msg").textContent="";calc()}});
+document.addEventListener("change",e=>{const i=e.target.id;if(i=="station")sel=+e.target.value;else if(i=="from")from=e.target.value||iso(30);else if(i=="to")to=e.target.value||iso(0);else if(i=="date")date=e.target.value||iso(0);else return;msg="";render()});
+document.addEventListener("keydown",e=>{if(e.key=="Enter"&&!me)login()});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const t=T[lang];
+if(b.id=="enter")return login();
+if(b.id=="logout"){setSes(null);me=null;db=empty();tab="dash";sel=0;return render()}
+if(b.dataset.act){doAct(b.dataset.act,b.dataset.id)}
+else if(b.dataset.tab){tab=b.dataset.tab;msg="";render();load().then(()=>{if(!document.activeElement||!["INPUT","SELECT"].includes(document.activeElement.tagName))render()}).catch(oops)}
+else if(b.id=="lang"){lang=lang=="pt"?"en":"pt";msg="";try{localStorage.setItem("umi360l",lang)}catch(_){}render()}
+else if(b.id=="save"){const x=read();if(bad(x)||isNaN(value(x))){$("msg").innerHTML=`<span class="bad">${t.errM} ${bad(x)}</span>`;return}
+if([x.gp,x.dp,...PAY.map(k=>x[k])].some(v=>v<0)){$("msg").innerHTML=`<span class="bad">${t.errN}</span>`;return}
+const row={station_id:sel+1,day:date,price_gasolina:x.gp,price_diesel:x.dp,nozzles:x.n,litres_gasolina:x.gc-x.go,litres_diesel:x.dc-x.do,cash:x.cash,mpesa:x.mpesa,pos:x.pos,credit:x.credit};
+write(()=>role<0?api("sales?on_conflict=station_id,day","POST",row,"resolution=merge-duplicates"):api("sales","POST",row))}
+else if(b.id=="add"){const q=+$("q").value,type=$("mtype").value,f=$("mfuel").value;if($("q").value===""||q<0||(type=="in"&&q==0)||(type=="count"&&q>cap(sel,f)))return toast(t.errQ);
+write(()=>api("stock_moves","POST",{station_id:sel+1,day:date,fuel:f=="g"?"gasolina":"diesel",kind:type=="in"?"delivery":"count",litres:q}))}});
+start();
+</script>
+</body></html>
